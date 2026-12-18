@@ -1,0 +1,63 @@
+name: Build and release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build DiskTidy.exe
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash DiskTidy.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  DiskTidy.exe" | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Upload exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DiskTidy
+          path: |
+            DiskTidy.exe
+            SHA256SUMS.txt
+
+      - name: Capture screenshots
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          foreach ($s in @(@('--screenshot', 'clean-up-junk.png'), @('--screenshot-big', 'find-big-files.png'))) {
+            $out = Join-Path $PWD $s[1]
+            $p = Start-Process -FilePath .\DiskTidy.exe -ArgumentList $s[0], "`"$out`"" -PassThru
+            if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Warning "$($s[1]) timed out" }
+            if (Test-Path $out) { Write-Host "Captured $($s[1])" } else { Write-Warning "No $($s[1])" }
+          }
+
+      - name: Upload screenshots
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: '*.png'
+          if-no-files-found: ignore
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" DiskTidy.exe SHA256SUMS.txt `
+            --title "DiskTidy ${{ github.ref_name }}" --notes-file .github/release-notes.md
