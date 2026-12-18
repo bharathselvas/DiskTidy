@@ -25,7 +25,9 @@ DiskTidy is a tiny, portable disk cleaner and disk space analyzer for Windows. I
 
 It's a single ~90 KB `.exe` with no installer, no ads, no telemetry and no account. Nothing leaves your PC.
 
-<!-- screenshots -->
+<p align="center">
+  <img src="docs/screenshots/clean-up-junk.png" alt="DiskTidy Clean up junk page showing 329 MB of junk found, with Recycle Bin, temporary files, shader caches and browser caches" width="820">
+</p>
 
 ## Download
 
