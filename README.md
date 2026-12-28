@@ -20,7 +20,7 @@
 
 DiskTidy is a tiny, portable disk cleaner and disk space analyzer for Windows. It does two things well:
 
-- **Clean up junk:** it measures caches, temp files, crash dumps and update leftovers, labels each one as safe or worth a second look, and removes the ones you tick.
+- **Clean up junk:** it measures caches, temp files, crash dumps and developer caches, labels each one as safe or worth a second look, and removes the ones you tick.
 - **Find big files:** it scans the whole drive and shows your biggest folders and files, so you can see where the space went and decide what to remove.
 
 It's a single ~90 KB `.exe` with no installer, no ads, no telemetry and no account. Nothing leaves your PC.
@@ -47,24 +47,20 @@ DiskTidy measures each category first and shows its size, so you can see what yo
 
 | Category | What it removes | Label |
 |---|---|---|
-| Recycle Bin | Files you already deleted | Safe to clean |
+| Recycle Bin | Files you already deleted | Check first |
 | Temporary files | App and installer leftovers older than 24 hours | Safe to clean |
-| Linux trash folders | `.Trash-*` folders left by dual-boot Linux or WSL | Safe to clean |
-| Graphics shader caches | NVIDIA, AMD, Intel and DirectX shader caches (they rebuild) | Safe to clean |
+| Linux trash folders | `.Trash-*` folders left by dual-boot Linux or WSL | Check first |
+| Graphics shader caches | NVIDIA, AMD and DirectX shader caches (they rebuild) | Safe to clean |
 | Web browser caches | Chrome, Edge, Brave, Vivaldi and Firefox caches. Logins, history and bookmarks are kept | Safe to clean |
 | Crash dumps & error reports | App crash dumps and Windows Error Reporting files | Safe to clean |
 | Thumbnail cache | Explorer picture previews (they rebuild as you browse) | Safe to clean |
 | Developer download caches | npm, pip and Yarn package caches | Safe to clean |
 | Gradle & Android build caches | Gradle caches and downloaded Gradle versions | Check first |
 | NuGet package cache | .NET packages, downloaded again on the next build | Check first |
-| Windows temporary files | System temp files older than 24 hours | Needs admin |
-| Windows Update leftovers | Installed update files and the Delivery Optimization cache | Needs admin |
-| System crash dumps | Blue-screen and driver crash dumps | Needs admin |
-| Hibernation file | Turns off Hibernate and Fast Startup to delete `hiberfil.sys` | Check first · Needs admin |
 
 - **Safe to clean** items are ticked by default.
-- **Check first** items are unticked, because cleaning them has a cost, such as a slower next build.
-- **Needs admin** items unlock when you press **Run as administrator** at the top of the window.
+- **Check first** items are unticked, because cleaning them has a cost, such as a slower next build or files you can't get back.
+- DiskTidy never asks for administrator rights, so it only cleans folders that belong to you.
 
 Only categories that exist on your PC are listed.
 
@@ -93,7 +89,6 @@ DiskTidy is built to be careful:
 | Keys | Action |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>1</kbd> / <kbd>Ctrl</kbd>+<kbd>2</kbd> | Go to *Clean up junk* / *Find big files* |
-| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Switch between the two pages |
 | <kbd>←</kbd> <kbd>→</kbd> on the tab bar | Switch pages with the keyboard |
 | <kbd>Enter</kbd> / <kbd>Backspace</kbd> in the folder list | Open a folder / go up one level |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> in the file list | Tick all files |
@@ -128,17 +123,15 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | `build.ps1` | Two-pass build with `csc.exe` |
 | `app.manifest` | DPI awareness, long paths and visual styles |
 | `app.ico` | The app icon, drawn by the app itself |
+| `pack.ps1` | Builds the Microsoft Store MSIX package (needs the Windows SDK) |
+| `package/AppxManifest.xml` | The MSIX package manifest |
+| `STORE.md` | Step-by-step guide to publishing on the Microsoft Store |
+| `docs/privacy.md` | Privacy policy, published with GitHub Pages |
 
 ## FAQ
 
-**Why do some items say "Needs admin"?**
-System folders such as `C:\Windows\Temp` and Windows Update downloads can only be cleaned with administrator rights. Press **Run as administrator** in the top-right corner. DiskTidy restarts with those categories unlocked.
-
 **I moved big files to the Recycle Bin, but my free space didn't change.**
 Files in the Recycle Bin still take up space. Go to *Clean up junk* and empty the Recycle Bin to get the space back.
-
-**How do I turn hibernation back on?**
-Open an administrator command prompt and run `powercfg /h on`.
 
 **Some files were skipped. Why?**
 They were in use by a running app. Close your browsers and other apps, then press **Scan again** and clean once more.

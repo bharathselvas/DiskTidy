@@ -1,3 +1,6 @@
 # Build output (rebuild with build.ps1)
 *.exe
 *.pdb
+
+# Store package output (rebuild with pack.ps1)
+out/
