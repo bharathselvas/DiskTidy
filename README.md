@@ -12,7 +12,7 @@
 ![.NET Framework 4.x](https://img.shields.io/badge/.NET%20Framework-4.x-512bd4)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 
-[**Download DiskTidy.exe**](https://github.com/bharathselvas/DiskTidy/releases/latest) · [Features](#features) · [Safety](#is-it-safe) · [Shortcuts](#keyboard-shortcuts) · [Build](#build-from-source) · [FAQ](#faq)
+[**Get it from the Microsoft Store**](https://apps.microsoft.com/detail/9nhg491t24hd) · [Download .exe](https://github.com/bharathselvas/DiskTidy/releases/latest) · [Features](#features) · [Safety](#is-it-safe) · [Shortcuts](#keyboard-shortcuts) · [Build](#build-from-source) · [FAQ](#faq)
 
 </div>
 
@@ -30,6 +30,10 @@ It's a single ~90 KB `.exe` with no installer, no ads, no telemetry and no accou
 </p>
 
 ## Download
+
+**Microsoft Store (free):** [get DiskTidy](https://apps.microsoft.com/detail/9nhg491t24hd). Version 1.0 is published there and needs Windows 10 version 2004 or later, or Windows 11.
+
+**Portable .exe:**
 
 1. Get **[DiskTidy.exe](https://github.com/bharathselvas/DiskTidy/releases/latest)** from the latest release.
 2. Double-click it. There's nothing to install.
