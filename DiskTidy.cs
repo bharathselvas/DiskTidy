@@ -15,8 +15,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("DiskTidy")]
 [assembly: AssemblyProduct("DiskTidy")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace DiskTidy
 {
@@ -495,11 +495,17 @@ namespace DiskTidy
             float r = Height / 2f;
             using (var p = Art.Rounded(new RectangleF(0, 0, Width - 1, Height - 1), r))
             using (var b = new SolidBrush(Color.FromArgb(51, 65, 85))) g.FillPath(b, p);
-            float w = (float)(Width * Math.Max(0, Math.Min(1, value)));
-            Color fill = value > 0.9 ? Color.FromArgb(239, 68, 68) : value > 0.8 ? Color.FromArgb(245, 158, 11) : Color.FromArgb(59, 130, 246);
-            if (w >= Height)
-                using (var p = Art.Rounded(new RectangleF(0, 0, w - 1, Height - 1), r))
+            double v = double.IsNaN(value) ? 0 : Math.Max(0, Math.Min(1, value));
+            float w = (float)(Width * v);
+            Color fill = v > 0.9 ? Color.FromArgb(239, 68, 68) : v > 0.8 ? Color.FromArgb(245, 158, 11) : Color.FromArgb(59, 130, 246);
+            if (w > 0)
+            {
+                // Draw a full pill at least as wide as it is tall, clipped to the filled width, so small values still show.
+                var clip = g.Clip; g.SetClip(new RectangleF(0, 0, w, Height));
+                using (var p = Art.Rounded(new RectangleF(0, 0, Math.Max(w, Height) - 1, Height - 1), r))
                 using (var b = new SolidBrush(fill)) g.FillPath(b, p);
+                g.Clip = clip;
+            }
         }
     }
 
@@ -612,7 +618,7 @@ namespace DiskTidy
             Cursor = h >= 0 ? Cursors.Hand : Cursors.Default;
             if (h == hover) return;
             hover = h; Invalidate();
-            tip.SetToolTip(this, h >= 0 ? (h == selected ? "You are here: " : "Go to ") + Titles[h] + "  (" + Shortcuts[h] + ")" : "");
+            tip.SetToolTip(this, h >= 0 ? (h == selected ? "You are here: " : "Go to ") + Titles[h] + "  (" + Shortcuts[h] + " or Ctrl+Tab)" : "");
         }
 
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = -1; Invalidate(); }
@@ -728,7 +734,7 @@ namespace DiskTidy
             desc.Font = Theme.F(9f); desc.ForeColor = Theme.Muted; desc.BackColor = Color.White; desc.AutoEllipsis = true;
 
             size = new Label();
-            size.Font = Theme.Semi(13f); size.TextAlign = ContentAlignment.MiddleRight; size.BackColor = Color.White;
+            size.Font = BigFont; size.TextAlign = ContentAlignment.MiddleRight; size.BackColor = Color.White;
             size.ForeColor = Theme.Muted; size.Text = "...";
 
             badge = new Label();
@@ -774,14 +780,17 @@ namespace DiskTidy
             }
         }
 
-        public void ShowScanning() { size.Font = Theme.Semi(10f); size.ForeColor = Theme.Muted; size.Text = "Measuring..."; }
-        public void ShowWorking() { size.Font = Theme.Semi(10f); size.ForeColor = Theme.Accent; size.Text = "Cleaning..."; }
+        // Shared by every card so repeated scans don't allocate a new GDI font each time.
+        static readonly Font SmallFont = Theme.Semi(10f), BigFont = Theme.Semi(13f);
+
+        public void ShowScanning() { size.Font = SmallFont; size.ForeColor = Theme.Muted; size.Text = "Measuring..."; }
+        public void ShowWorking() { size.Font = SmallFont; size.ForeColor = Theme.Accent; size.Text = "Cleaning..."; }
 
         public void ShowSize()
         {
             long s = Cat.Size;
-            if (s == 0) { size.Font = Theme.Semi(10f); size.ForeColor = Theme.Muted; size.Text = "Already clean"; }
-            else { size.Font = Theme.Semi(13f); size.ForeColor = Theme.Text; size.Text = Util.Size(s); }
+            if (s == 0) { size.Font = SmallFont; size.ForeColor = Theme.Muted; size.Text = "Already clean"; }
+            else { size.Font = BigFont; size.ForeColor = Theme.Text; size.Text = Util.Size(s); }
             Check.AccessibleName = Cat.Title + ", " + size.Text; // screen readers hear the size with the name
         }
     }
@@ -870,6 +879,7 @@ namespace DiskTidy
         {
             if (keyData == (Keys.Control | Keys.D1) || keyData == (Keys.Control | Keys.NumPad1)) { ShowPage(false); return true; }
             if (keyData == (Keys.Control | Keys.D2) || keyData == (Keys.Control | Keys.NumPad2)) { ShowPage(true); return true; }
+            if (keyData == (Keys.Control | Keys.Tab) || keyData == (Keys.Control | Keys.Shift | Keys.Tab)) { ShowPage(!bigPage.Visible); return true; }
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
@@ -1001,7 +1011,7 @@ namespace DiskTidy
             fileList.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Delete) DeleteFiles(e.Shift);
-                else if (e.KeyCode == Keys.A && e.Control) { TickAll(true); e.Handled = true; }
+                else if (e.KeyCode == Keys.A && e.Control) { TickAll(true); e.Handled = true; e.SuppressKeyPress = true; }
             };
             showFileBtn = new FlatButton("Show in Explorer", false); showFileBtn.Size = new Size(S(140), S(32)); showFileBtn.Font = Theme.Semi(9f);
             showFileBtn.Click += delegate { ShowSelectedFile(); };
@@ -1092,9 +1102,17 @@ namespace DiskTidy
         {
             cleanPage.Visible = !big; bigPage.Visible = big;
             tabs.Selected = big ? 1 : 0;
-            Text = "DiskTidy \u2013 " + PageTabs.TitleOf(tabs.Selected);
-            if (big && !bigScannedOnce && !busy) StartBigScan();
-            if (!big && cleanStale && !busy) StartCleanScan();
+            Text = "DiskTidy \u2013 " + PageTabs.TitleOf(tabs.Selected) + " (" + driveRoot.TrimEnd('\\') + ")";
+            if (big && !bigScannedOnce)
+            {
+                if (!busy) StartBigScan();
+                else pathLabel.Text = "Waiting for the junk scan to finish - the drive scan starts right after.";
+            }
+            if (!big && cleanStale)
+            {
+                if (!busy) StartCleanScan();
+                else sumSub.Text = "Sizes will be re-measured when the drive scan finishes.";
+            }
         }
 
         void RefreshDrive()
@@ -1103,6 +1121,7 @@ namespace DiskTidy
             {
                 var d = new DriveInfo(driveRoot);
                 long total = d.TotalSize, free = d.AvailableFreeSpace;
+                if (total <= 0) { driveLabel.Text = "Drive " + driveRoot; usage.Value = 0; return; }
                 driveLabel.Text = string.Format("Drive {0}   {1} free of {2}   ({3:0}% used)",
                     driveRoot.TrimEnd('\\'), Util.Size(free), Util.Size(total), 100.0 * (total - free) / total);
                 usage.Value = (double)(total - free) / total;
@@ -1139,7 +1158,14 @@ namespace DiskTidy
             var th = new Thread(() =>
             {
                 try { work(); }
-                catch (Exception ex) { Ui(() => { SetBusy(false, "Something went wrong: " + ex.Message); }); }
+                catch (Exception ex)
+                {
+                    Ui(() =>
+                    {
+                        if (bigScanning) pathLabel.Text = "The scan stopped with an error. Press Scan drive to try again.";
+                        SetBusy(false, "Something went wrong: " + ex.Message);
+                    });
+                }
             }, 64 * 1024 * 1024);
             th.IsBackground = true; th.Start();
         }
@@ -1212,7 +1238,7 @@ namespace DiskTidy
                 "\n\nFiles that are in use or protected will be skipped.";
             if (sel.Any(c => c.IsBrowser))
             {
-                var running = new[] { "chrome", "msedge", "brave", "firefox", "vivaldi" }.Where(n => Process.GetProcessesByName(n).Length > 0).ToList();
+                var running = new[] { "chrome", "msedge", "brave", "firefox", "vivaldi" }.Where(IsRunning).ToList();
                 if (running.Count > 0) msg += "\n\nTip: a web browser is open. Close it first so its cache can be fully cleared.";
             }
             if (MessageBox.Show(this, msg + "\n\nDo you want to continue?", "Clean up", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -1227,9 +1253,14 @@ namespace DiskTidy
                 {
                     var cc = c; int n = ++i;
                     Ui(() => { status.Text = string.Format("Cleaning {0}...  ({1} of {2})", cc.Title, n, sel.Count); cc.Card.ShowWorking(); });
-                    var r = Walker.Clean(c);
-                    total.Freed += r.Freed; total.Deleted += r.Deleted; total.Skipped += r.Skipped;
-                    c.Size = Walker.Measure(c);
+                    // One failing category must not stop the others or leave its card stuck on "Cleaning...".
+                    try
+                    {
+                        var r = Walker.Clean(c);
+                        total.Freed += r.Freed; total.Deleted += r.Deleted; total.Skipped += r.Skipped;
+                    }
+                    catch { total.Skipped++; }
+                    try { c.Size = Walker.Measure(c); } catch { }
                     Ui(() => cc.Card.ShowSize());
                 }
                 Ui(() =>
@@ -1476,6 +1507,15 @@ namespace DiskTidy
             }
             if (node != null) node.FileBytes -= size;
             foreach (var n in chain) n.Size -= size;
+            foreach (var n in chain) n.Kids.Sort((a, b) => b.Size.CompareTo(a.Size));
+        }
+
+        static bool IsRunning(string processName)
+        {
+            Process[] ps = null;
+            try { ps = Process.GetProcessesByName(processName); return ps.Length > 0; }
+            catch { return false; }
+            finally { if (ps != null) foreach (var p in ps) p.Dispose(); }
         }
 
         void ShowSelectedFile()
